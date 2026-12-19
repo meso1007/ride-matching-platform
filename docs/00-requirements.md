@@ -1,153 +1,153 @@
-# 要件定義（00-requirements）
+# Requirements Definition (00-requirements)
 
-ステータス: 要件定義完了（機能要件の正常系＋異常系シーン1〜4＋規模見積もり＋非機能要件＋アカウント等の周辺要件まで合意済み。次はCRUD表・ER図／データ設計・API設計）
+Status: Requirements definition complete (functional requirements for the happy path, edge cases in Scenes 1–4, scale estimation, non-functional requirements, and surrounding requirements such as accounts have all been agreed. Next: CRUD matrix, ER diagram / data design, and API design)
 
-## 機能要件
+## Functional Requirements
 
-### ライダー（乗る人）
+### Rider
 
-1. 行き先を入力し、ルートと料金の見積もりを見ることができる
-2. 配車をリクエストできる
-3. 決まったドライバーの情報（名前・車種・ナンバー・評価）を見ることができる
-4. ドライバーの現在地と到着予測時刻を、地図でリアルタイムに見ることができる
-5. 配車のステータス（ドライバー決定／迎えに移動中／到着／乗車中／完了）を確認できる
-6. 到着後、事前登録した支払い手段で自動決済される
-7. ドライバーを評価でき、問題があった場合は通報できる
+1. Can enter a destination and view the route and a fare estimate
+2. Can request a ride
+3. Can view the assigned driver's information (name, vehicle model, license plate, and rating)
+4. Can view the driver's current location and estimated time of arrival on a map in real time
+5. Can check the trip status (driver assigned / en route to pickup / arrived / in progress / completed)
+6. Is charged automatically on arrival using a pre-registered payment method
+7. Can rate the driver and report a problem if one occurs
 
-### ドライバー（運転する人）
+### Driver
 
-1. オンライン／オフラインを切り替え、「今フリーです」という空き状態をシステムに伝えることができる
-2. 自分の位置情報を継続的に送信する
-3. システムから割り当てられた配車リクエストを受諾／拒否できる
-   - ドライバーがライダーを選ぶのではない。割り当てはシステム側が行う（選べるようにすると短距離ばかり選ばれる等、ライダー体験が崩れるため）
-4. ピックアップ地点までのナビ（ルート）を見ることができる
-5. 到着・乗車開始・完了などのステータスをボタン操作で進めることができる
-6. 送迎ごとの報酬と、売上合計を確認できる
+1. Can toggle between online and offline and signal availability ("I am free now") to the system
+2. Continuously sends their location
+3. Can accept or reject a ride request assigned by the system
+   - The driver does not choose the rider. Assignment is performed by the system (if drivers could choose, they would pick only short trips, for example, and the rider experience would break down)
+4. Can view navigation (the route) to the pickup point
+5. Can advance the status with button actions such as arrived, trip started, and completed
+6. Can view earnings for each trip and total earnings
 
-### システム（マッチング）
+### System (Matching)
 
-1. ライダーの近くにいるフリーなドライバーを探し、配車を割り当てる
-2. 前提：エリア内に一定数のドライバーがいること。ライダーの需要がドライバーの供給を溢れる状態は避ける
-   - 需給が崩れた場合の扱い（待たせる／料金を上げる等）は未決定事項
-3. 料金は事前確定とする：リクエスト時に確定し、走行距離・時間・経路の違いでは変動しない（ドライバーの遠回りや渋滞で料金が膨らまず、ライダーが安心できるため）
+1. Finds a free driver near the rider and assigns the ride
+2. Assumption: there is a sufficient number of drivers in the area. A state in which rider demand overwhelms driver supply is avoided
+   - How to handle a supply–demand imbalance (making riders wait, raising fares, etc.) is undecided
+3. The fare is an upfront fixed fare: it is fixed at request time and does not vary with distance traveled, time, or route differences (so the fare does not balloon because of a driver's detour or traffic congestion, giving the rider peace of mind)
 
-## 異常系
+## Edge Cases
 
-前提：配車モデルは「システム割当型（モデルA）」。ライダーが選ぶのは車両クラスまでで、ドライバーの割り当てはシステムが行う。
+Assumption: the dispatch model is "system-assigned (Model A)." The rider chooses at most the vehicle class, and the system assigns the driver.
 
-### シーン1：配車リクエスト〜ドライバー確定
+### Scene 1: Ride Request to Driver Assignment
 
-- **ライダーがキャンセルする**（マッチング前／マッチング後）：配車はキャンセル状態になる。相手には「エラー」ではなく状態の変化として通知する（キャンセルは異常終了ではなく正常な遷移の1つ）。割り当て済みのドライバーは即フリーに戻る
-- **ドライバーが拒否する**：ライダーには見せず、次の候補ドライバーに割り当てる
-- **ドライバーが無応答**：7秒でタイムアウトし、次の候補ドライバーに割り当てる。ライダーの画面は「探しています」のまま
-- **近くにドライバーがいない**：探索半径には上限を設ける（目安 20km、要調整。実際は小さい半径から段階的に広げる方式を検討）。範囲内に候補がいない、または全員に拒否・タイムアウトされたら、ライダーに「利用できません」と表示して終了する
-- **同じドライバーへのリクエストが同時に競合する**：先着の1件だけが成立し、もう1件は別のドライバーに回す。「先着」をどう保証するかが設計課題（→ 学習目標「競合制御と原子性」）
-- **ドライバーの位置情報が古い**（レビューでの追加）：フリーと表示されていても位置が数分前だと誤ったマッチングになる。位置の鮮度（最終更新時刻）も候補の条件に入れる
+- **The rider cancels** (before matching / after matching): the trip moves to a cancelled state. The other party is notified as a state change, not as an "error" (cancellation is not an abnormal termination but one of the normal transitions). An assigned driver immediately returns to free
+- **The driver rejects**: this is not shown to the rider, and the trip is assigned to the next candidate driver
+- **The driver does not respond**: the dispatch offer times out after 7 seconds and the trip is assigned to the next candidate driver. The rider's screen remains on "Searching"
+- **There is no driver nearby**: the search radius has an upper bound (roughly 20 km, to be tuned. In practice, expanding gradually from a small radius is under consideration). If there is no candidate within range, or all candidates reject or time out, the rider is shown "Unavailable" and the request ends
+- **Requests compete for the same driver at the same time**: only the first one succeeds, and the other is routed to a different driver. How to guarantee "first" is a design challenge (→ learning objective: "concurrency control and atomicity")
+- **The driver's location is stale** (added during review): even if shown as free, a location from several minutes ago leads to incorrect matching. Location freshness (last updated time) is also included in the candidate criteria
 
-### シーン2：迎え〜乗車
+### Scene 2: Pickup to Boarding
 
-- **ライダーがキャンセルする（ドライバー移動中）**：キャンセル料が発生する。ドライバーはフリーに戻る。料金ルールは以下の通り（2026-12-19 合意）：
-  - マッチング確定から3分以内は無料（猶予）。判定はサーバーに記録されたマッチング確定時刻を起点とする
-  - 3分を超えたら「500円 ＋ ピックアップ地点までの直線距離が縮んだ分 × 200円/km」。上限は事前確定料金まで
-  - 時間ではなく距離で計算する理由：時間方式だとゆっくり向かっても補償が増えるが、距離方式では近づいた分しか補償されないため、ドライバーが早く出発して近づくインセンティブになり、キャンセルの有無にかかわらず到着が早くなる
-  - 走行距離ではなく直線距離の縮まりで見る理由：遠回りしても近づいていなければ増えず、マッチング時とキャンセル時の2点だけで計算できるため、位置情報の積算やGPS誤差の影響を受けにくい
-  - 直線距離の縮まりが100m未満（意味のある進捗がない）場合、または到着予定を大幅に過ぎている場合は免除する
-  - キャンセル確認画面で、確定前に金額を表示する
-  - 猶予3分・基本500円・単価200円/km・進捗閾値100mは設定値とし、後から調整可能にする
-- **ドライバーがキャンセルする**：ライダーに「キャンセルされました」と通知し、次のドライバーを再検索する。ライダーの待ち時間はリセットされる点がシーン1の拒否と異なる
-- **ライダーがピックアップ地点にいない（ノーショー）**：ドライバーはメッセージ／電話で連絡できる（電話番号は中継して秘匿する）。到着時刻から待ち時間を計測し、一定時間（目安5分）待っても現れず連絡も取れなければ、ドライバーはノーショーとして終了でき、ライダーにペナルティ（キャンセル料・アカウント上の記録）が付く
-- **ドライバーが来ない**：位置情報から「ピックアップ地点に近づいていない」ことを検知できる。ライダーは無料でキャンセルできる
-- **操作の競合（到着 vs キャンセルなど）**：サーバーに届いて記録された順番を公式の順番とする。先に処理された状態遷移が確定し、後からの操作は現在の状態で受け付け可否を判定する（キャンセル確定後の「到着」は弾く／到着確定後のキャンセルは到着後ルールで処理する）
+- **The rider cancels (while the driver is en route)**: a cancellation fee applies. The driver returns to free. The fee rule is as follows (agreed 2026-12-19):
+  - Free within 3 minutes after matching is confirmed (grace period). The judgment uses the matching confirmation time recorded on the server as the starting point
+  - After 3 minutes: "¥500 + reduction in straight-line distance to the pickup point × ¥200/km." The cap is the upfront fixed fare
+  - Why distance rather than time: with a time-based approach, compensation grows even if the driver approaches slowly, but with a distance-based approach only the progress actually made is compensated, so drivers have an incentive to depart promptly and approach, making arrivals faster regardless of whether a cancellation occurs
+  - Why reduction in straight-line distance rather than distance traveled: a detour does not increase the fee unless the driver actually gets closer, and it can be computed from just the two points at matching time and cancellation time, making it less susceptible to location accumulation and GPS error
+  - The fee is waived if the reduction in straight-line distance is less than 100 m (no meaningful progress), or if arrival is substantially later than estimated
+  - The amount is shown on the cancellation confirmation screen before the rider confirms
+  - The 3-minute grace period, ¥500 base fee, ¥200/km rate, and 100 m progress threshold are configuration values that can be adjusted later
+- **The driver cancels**: the rider is notified that "the driver cancelled," and the system searches for the next driver. This differs from a rejection in Scene 1 in that the rider's wait effectively resets
+- **The rider is not at the pickup point (no-show)**: the driver can contact the rider by message or phone (phone numbers are relayed and kept private). Wait time is measured from the arrival time, and if the rider does not appear and cannot be reached after a certain period (roughly 5 minutes), the driver can end the trip as a no-show and the rider receives a penalty (a cancellation fee and a record on the account)
+- **The driver does not come**: location data can detect that the driver is "not approaching the pickup point." The rider can cancel free of charge
+- **Conflicting operations (arrival vs. cancellation, etc.)**: the order in which operations arrive at and are recorded by the server is the official order. The state transition processed first is finalized, and later operations are judged for acceptability against the current state (an "arrived" after cancellation is finalized is rejected / a cancellation after arrival is finalized is handled under the post-arrival rules)
 
-### シーン3：送迎中
+### Scene 3: During the Trip
 
-- **途中で降りたい（ライダー都合の途中終了）**：事前確定料金のため、見積もり全額を請求する。配車はその場所で完了扱いになる
-- **目的地が間違っていた**：当初の配車は全額で確定する。正しい目的地へは、その場所から新規の配車として登録し直す
-- **ドライバーが道を間違えた／遠回りした**：事前確定料金のため金額は変わらない（ライダーが損をしない）
-- **位置情報が届かない（トンネル等）**：料金は距離に依存しないため影響なし。ライダーの画面では最終位置を表示し続ける。走行記録が欠けないよう、ドライバーの端末が位置をバッファし、再接続時にまとめて送信する
-- **目的地変更と完了の競合**：サーバー到着順で裁く。完了が先に確定したら目的地変更は受け付けず、行き先へは新規配車として扱う（目的地間違いのケースと同じ形）
+- **The rider wants to get out midway (rider-initiated early termination)**: because the fare is an upfront fixed fare, the full estimated amount is charged. The trip is treated as completed at that location
+- **The destination was wrong**: the original trip is finalized at the full amount. Travel to the correct destination is registered as a new trip from that location
+- **The driver takes a wrong turn / detour**: because the fare is an upfront fixed fare, the amount does not change (the rider does not lose out)
+- **Location updates do not arrive (tunnels, etc.)**: because the fare does not depend on distance, there is no impact. The rider's screen keeps showing the last location. So that the trip record has no gaps, the driver's device buffers locations and sends them in bulk on reconnect
+- **A destination change conflicts with completion**: this is decided by server arrival order. If completion is finalized first, the destination change is not accepted, and travel to that destination is treated as a new trip (the same shape as the wrong-destination case)
 
-### シーン4：到着〜決済
+### Scene 4: Arrival to Payment
 
-- **決済が失敗する**：リトライし、それでも失敗したら後日引き落としとする。トリップ自体は完了扱いにし、ドライバーへの報酬はプラットフォームが立て替える。未払い残高がある間、ライダーは新規配車を利用できない
-- **「完了」ボタンの二度押し／決済リクエストの再送（二重課金防止）**：同じ決済リクエストが何回届いても、課金は1回だけにしなければならない（冪等性）。決済リクエストにはその乗車分のユニークIDを持たせ、決済の記録は自分たちのDBに置く。実行前に「処理中」の記録を先に入れ、そのIDに一意制約を付けることで、記録できた1件だけが決済に進み、同時に届いた重複リクエストは決済に進めない（確認してから実行する方式では、同時実行時に両方がすり抜けるため）
-- **重複リクエストへの応答**：1回目が成功していた場合、再送にはエラーを返さず「決済済み」として同じ成功結果を返す。これにより、通信断で結果を受け取れなかったアプリが安全に再送できる。処理中の場合は現在の状態を返す
-- **料金への異議**：事前確定料金のため金額そのものの争いはほぼ生じない。残る争いはキャンセル料やノーショー判定などの判断に関するものなので、状態遷移と時刻のログを証拠として残す
+- **Payment fails**: retry, and if it still fails, debit later. The trip itself is treated as completed, and the platform advances the driver's earnings. While an unpaid balance remains, the rider cannot use a new ride
+- **Double-tapping the "Complete" button / resending a payment request (preventing double charging)**: no matter how many times the same payment request arrives, the charge must happen only once (idempotency). The payment request carries a unique ID for that ride, and the payment record is kept in our own database. By first inserting a "processing" record before execution and putting a unique constraint on that ID, only the one request that successfully records it proceeds to payment, and duplicate requests arriving at the same time cannot proceed to payment (with a check-then-execute approach, both would slip through under concurrent execution)
+- **Response to a duplicate request**: if the first attempt succeeded, a resend does not return an error but returns the same success result as "already paid." This allows an app that could not receive the result due to a connection drop to resend safely. If payment is still processing, the current state is returned
+- **Fare disputes**: because the fare is an upfront fixed fare, disputes over the amount itself almost never arise. The remaining disputes concern judgments such as cancellation fees and no-show determinations, so state transitions and timestamps are kept as evidence
 
-## 規模の見積もり（2026-12-19 合意）
+## Scale Estimation (Agreed 2026-12-19)
 
-想定は東京ピーク時。マッチングは近くのドライバー同士でしか起きないため、設計の単位は1都市分の規模とする（UberやDiDiの世界全体の数字は都市ごとに分割されている）。
+The assumption is Tokyo at peak time. Because matching only happens between nearby drivers, the unit of design is the scale of one city (the global figures for Uber and DiDi are partitioned by city).
 
-- オンラインのドライバー：1万人
-- 位置更新：3秒ごと → 毎秒約3,300件の書き込み。システムで最も重い流れ
-- 配車リクエスト：ピーク毎秒30件（参考：GOの年間実車数9,631万回は全国平均で毎秒約3件であり、ピーク集中を考慮すると国内最大手級の負荷感）
-- トリップ履歴：平均毎秒5件と置くと1日約43万件、月約1,300万件。履歴のパーティショニングが意味を持つ量
-- 設計上の含意：リクエスト処理自体は軽く、重いのは位置更新の書き込みと近傍検索（毎秒30回）。Redis GEOによる近傍検索と、位置更新・イベントの非同期化（Kafka）の出番はここで正当化される
+- Online drivers: 10,000
+- Location updates: every 3 seconds → roughly 3,300 writes per second. The heaviest flow in the system
+- Ride requests: 30 per second at peak (reference: GO's 96.31 million completed rides per year is roughly 3 per second as a nationwide average, so accounting for peak concentration, this is a load comparable to the largest domestic operator)
+- Trip history: at an average of 5 per second, roughly 430,000 per day and roughly 13 million per month. A volume at which history partitioning becomes meaningful
+- Design implication: request processing itself is light; what is heavy is location-update writes and nearby-driver search (30 times per second). This is where nearby search with Redis GEO and making location updates and events asynchronous (Kafka) are justified
 
-## 非機能要件（2026-12-19 合意）
+## Non-Functional Requirements (Agreed 2026-12-19)
 
-優先順位は「お金と割り当ては絶対に壊さない、位置と履歴は多少遅れてもいい」。
+The priority is: "never break money and assignment; location and history may lag somewhat."
 
-### レイテンシ（p99）
+### Latency (p99)
 
-- 配車リクエスト受付から最初のドライバーへの打診まで：p99で1秒以内（ドライバーの受諾待ち7秒とは別枠）
-- 近傍検索：p99で200ms以内（毎秒30回実行されるため、ここが遅いと全体が詰まる）
-- 位置更新の受付：p99で100ms以内（毎秒約3,300件。受付だけを速くし、後段は非同期に流す前提）
+- From ride request acceptance to the dispatch offer to the first driver: within 1 second at p99 (separate from the 7-second wait for driver acceptance)
+- Nearby-driver search: within 200 ms at p99 (executed 30 times per second, so if this is slow, everything backs up)
+- Location update acceptance: within 100 ms at p99 (roughly 3,300 per second. The premise is to make acceptance alone fast and flow the downstream processing asynchronously)
 
-### 可用性
+### Availability
 
-- マッチングと決済：99.9%（月あたり約43分の停止まで許容）
-- 位置表示や履歴参照が落ちても配車と決済は止めない（劣化運転を許す）
+- Matching and payment: 99.9% (tolerating roughly 43 minutes of downtime per month)
+- Even if location display or history lookup goes down, do not stop dispatch and payment (degraded operation is allowed)
 
-### 整合性・耐久性
+### Consistency and Durability
 
-- 強い整合性が必要：ドライバーの割り当て（二重配車禁止）、トリップの状態遷移、決済（exactly-once）
-- 結果整合性でよい：ドライバーの位置表示、トリップ履歴、売上集計（数秒の遅れを許容）
-- トリップと決済の記録は失わない。位置情報は多少の欠落を許容する
+- Strong consistency required: driver assignment (no double dispatch), trip state transitions, and payment (exactly-once payment)
+- Eventual consistency is acceptable: driver location display, trip history, and earnings aggregation (a lag of a few seconds is tolerated)
+- Trip and payment records are never lost. Some loss of location data is tolerated
 
-## アカウント・周辺要件（2026-12-19 見直しで追加）
+## Account and Surrounding Requirements (Added in the 2026-12-19 Review)
 
-CRUD表の作成中に、配車の流れ以外の要件が不足していることに気づき、以下を追加した。外部サービスに依存する判定・実行は、要件としては本物の流れを書き、実装ではモックAPIで代用する。
+While creating the CRUD matrix, we realized that requirements outside the dispatch flow were insufficient, so the following were added. For judgments and execution that depend on external services, the requirements describe the real flow, while the implementation substitutes a mock API.
 
-### アカウント
+### Accounts
 
-- アカウントは1つとし、ライダーとして使うのが基本。ドライバーになりたい利用者は、同じアカウントにドライバー登録を追加する
-- ドライバーとしてオンライン中に、自分で配車をリクエストすることはできない
-- 登録、ログイン、メール確認、パスワード再設定、プロフィール編集を用意する。認証の本格化（OAuth 2.0 + PKCE、リフレッシュトークンのローテーション等）はPhase 3で扱う
-- 退会時は個人情報を削除し、トリップと決済の記録は匿名化して保持する
+- There is one account, used primarily as a rider. A user who wants to become a driver adds driver registration to the same account
+- While online as a driver, a user cannot request a ride for themselves
+- Registration, login, email verification, password reset, and profile editing are provided. Full-scale authentication hardening (OAuth 2.0 + PKCE, refresh token rotation, etc.) is handled in Phase 3
+- On account deletion, personal information is deleted, and trip and payment records are retained in anonymized form
 
-### ドライバー・車両の登録と審査
+### Driver and Vehicle Registration and Screening
 
-- ドライバー登録と車両登録には審査があり、承認されるまでドライバーとして働けない。審査の判定は外部サービスのモックAPIで代用する
-- 車両は複数台登録できる。車両ごとに審査状態を持つ
-- オンラインになる前に、使用する車両を1台選択する。オンライン中・配車中の車両切替はできない
-- トリップには実際に使用した車両を記録し、後から車両情報を編集しても過去のトリップ表示が変わらないようにする
+- Driver registration and vehicle registration require screening, and a person cannot work as a driver until approved. The screening judgment is substituted with a mock API for the external service
+- Multiple vehicles can be registered. Each vehicle has its own screening state
+- Before going online, the driver selects one vehicle to use. Switching vehicles while online or on a trip is not allowed
+- The vehicle actually used is recorded on the trip, so that editing vehicle information later does not change how past trips are displayed
 
-### 支払い手段
+### Payment Methods
 
-- 料金見積もりはログインなしで見ることができる
-- 配車リクエストの時点で、ログインと支払い手段の登録が必須
-- 決済の実行は外部決済サービスのモックAPIで代用する（冪等性などの自社側の記録は本物を作る）
+- Fare estimates can be viewed without logging in
+- At the point of requesting a ride, login and registration of a payment method are required
+- Payment execution is substituted with a mock API for the external payment service (our own records, such as idempotency, are built for real)
 
-### 履歴・領収書
+### History and Receipts
 
-- ライダーとドライバーの双方が、自分のトリップ履歴と領収書・明細を見ることができる
-- 見える金額は自分の分だけとし、相手の支払額・報酬額は見せない
-- 領収書は画面表示を基本とし、PDF発行は後回しとする
+- Both riders and drivers can view their own trip history and receipts / statements
+- The only amounts visible are one's own; the other party's payment amount and earnings amount are not shown
+- Receipts are primarily screen display, and PDF issuance is deferred
 
-### 評価・通報
+### Ratings and Reports
 
-- 評価は双方向とする（ライダー→ドライバー、ドライバー→ライダー）
-- 評価は完了したトリップに対して1回だけ付けられ、編集はできない。評価期限は7日を目安に設定値とする
-- 両者が評価するか期限が過ぎるまで、相手の評価は見せない（報復評価の防止）
-- 通報はサポートケースとして記録し、未対応→確認中→解決済みの状態と、警告・アカウント停止・返金といった結果を保持する。判定はモック対応とし、実装は記録と状態遷移までとする
+- Ratings are bidirectional (rider → driver, driver → rider)
+- A rating can be given only once per completed trip and cannot be edited. The rating deadline is a configuration value, with 7 days as a guideline
+- The other party's rating is not shown until both parties have rated or the deadline has passed (preventing retaliatory ratings)
+- A report is recorded as a support case, holding states of open → under review → resolved, and outcomes such as a warning, account suspension, or refund. The judgment is handled with a mock, and the implementation covers recording and state transitions
 
-### ドライバー報酬の支払い
+### Driver Earnings Payout
 
-- ドライバーは振込先口座を登録し、報酬は一定のサイクルで支払われる
-- 実際の振込はモック対応とする
+- The driver registers a bank account for payouts, and earnings are paid on a fixed cycle
+- The actual bank transfer is handled with a mock
 
-### スコープ外・未決定
+### Out of Scope and Undecided
 
-- スコープ外：管理画面の作り込み、クーポン、予約配車、複数経由地、忘れ物対応
-- 未決定：通知の届け方（別枠で検討する）、需給が崩れた場合の料金変動
+- Out of scope: a fully built-out admin console, coupons, scheduled rides, multiple stops, and lost-and-found handling
+- Undecided: how notifications are delivered (to be considered separately), and fare changes when supply and demand become imbalanced

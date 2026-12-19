@@ -1,44 +1,44 @@
-主体,操作,ライダー,ドライバー,車両,トリップ,打診,決済,評価,アカウント,支払い手段,通報ケース,報酬支払い,備考,状態
-利用者,アカウントを登録する,C,,,,,,,C,,,,周辺要件：アカウント。ドライバーと車両は後から登録する,合意済み
-利用者,ログインする,,,,,,,,R,,,,周辺要件：アカウント。セッションはエンティティとして扱わない,合意済み
-利用者,メールアドレスを確認する,,,,,,,,RU,,,,周辺要件：アカウント。確認トークンを検証して確認済みに更新,合意済み
-利用者,パスワードを再設定する,,,,,,,,RU,,,,周辺要件：アカウント。再設定トークンを検証してパスワードを更新,合意済み
-利用者,プロフィールを編集する,,,,,,,,RU,,,,周辺要件：アカウント。基本プロフィールを更新,合意済み
-利用者,退会する,U,U,U,U,,,,U,D,,,周辺要件：アカウント。論理削除し個人情報を消去、トリップ・決済記録は匿名化して保持,合意済み
-利用者,通報する,,,,R,,,,R,,C,,周辺要件：通報ケースを作成,合意済み
-ライダー,料金見積もりを見る,,,,,,,,,,,,機能要件：ライダー1。見積もりは保存しない計算結果。全て空欄。料金はリクエスト時にサーバーで再計算して確定する,合意済み
-ライダー,配車をリクエストする,R,,,C,,,,,,,,機能要件：ライダー2。未払い残高と進行中トリップを確認し、トリップをREQUESTEDで作成。料金はサーバーで再計算して確定,合意済み
-ライダー,ドライバー情報・ステータスを確認する,,R,R,R,,,,,,,,機能要件：ライダー3・5。表示する評価はドライバーの集計値であり、評価エンティティは読まない,合意済み
-ライダー,ドライバーの現在地・到着予測を見る,,R,,R,,,,,,,,機能要件：ライダー4。現在地はドライバーの属性、到着予測は計算結果で保存しない,合意済み
-ライダー,キャンセルする,R,RU,,RU,U,C,,,,,,異常系シーン1・2。打診中なら取消状態に更新。決済Cはキャンセル料発生時のみ。ドライバーRUはマッチング済みの場合,合意済み
-ライダー,ドライバーを評価する,,U,,R,,,C,,,,,機能要件：ライダー7。評価は編集不可、相手の評価は両者評価後または期限後に表示,合意済み
-ライダー,支払い手段を登録する,R,,,,,,,R,C,,,周辺要件：支払い手段。カード情報自体は決済事業者側で保持し、トークンを保存,合意済み
-ライダー,支払い手段を削除する,R,,,,,,,,D,,,周辺要件：支払い手段。進行中トリップがある場合は削除不可,合意済み
-ライダー,トリップ履歴・領収書を確認する,R,R,R,R,,R,,R,,,,周辺要件：履歴・領収書。相手の金額は表示しない,合意済み
-ドライバー,オンライン／オフラインを切り替える,,RU,R,,,,,R,,,,機能要件：ドライバー1。承認済みドライバーと使用車両を確認して稼働状態を更新,合意済み
-ドライバー,位置情報を送信する,,U,,,,,,,,,,機能要件：ドライバー2。現在地と最終更新時刻を更新,合意済み
-ドライバー,打診を受諾する,,RU,,RU,RU,,,,,,,機能要件：ドライバー3。打診・トリップ・ドライバー状態を原子的に更新,合意済み
-ドライバー,打診を拒否する,,R,,,U,,,,,,,機能要件：ドライバー3／シーン1。トリップは探索中のまま,合意済み
-ドライバー,到着を記録する,,R,,RU,,,,,,,,機能要件：ドライバー5。到着時刻を記録,合意済み
-ドライバー,乗車開始を記録する,,,,RU,,,,,,,,機能要件：ドライバー5。乗車開始時刻を記録,合意済み
-ドライバー,完了を記録する,,U,,RU,,C,,,,,,機能要件：ドライバー5。完了と同時に運賃決済を作成し、ドライバーはフリーに戻る,合意済み
-ドライバー,キャンセルする,R,U,,RU,,,,,,,,異常系シーン2。トリップは探索中に戻り、ライダー料金は発生しない,合意済み
-ドライバー,ノーショーとして終了する,U,U,,RU,,C,,,,,,異常系シーン2。ノーショー料の決済を作成し、ライダーにペナルティを記録,合意済み
-ドライバー,報酬・売上合計を確認する,,R,,R,,R,,,,,,機能要件：ドライバー6。支払い手段はライダー側のため対象外,合意済み
-ドライバー,ドライバー登録を申請する,,C,,,,,,R,,,,周辺要件：審査（モックAPI）。ドライバー情報を申請中状態で作成,合意済み
-ドライバー,車両を登録する,,R,C,,,,,R,,,,周辺要件：車両は複数台登録可。審査中状態で作成,合意済み
-ドライバー,使用する車両を選択する,,RU,R,,,,,,,,,周辺要件：オンライン前に選択。承認済み車両のみ選択可,合意済み
-ドライバー,トリップ履歴・明細を確認する,,R,,R,,R,,R,,,R,周辺要件：履歴・領収書。相手の金額は表示しない,合意済み
-ドライバー,ライダーを評価する,U,,,R,,,C,,,,,周辺要件：評価は双方向・編集なし。ライダーの集計評価を更新,合意済み
-ドライバー,振込先口座を登録する,,U,,,,,,R,,,,周辺要件：報酬支払い。振込先はドライバー情報として保持,合意済み
-システム,近くのドライバーを探して打診する,,R,R,R,C,,,,,,,機能要件：システム1。位置の鮮度と車両クラスを条件に候補を選ぶ,合意済み
-システム,打診タイムアウトを処理する,,,,R,RU,,,,,,,異常系シーン1（7秒）。次の候補への打診は探索操作として繰り返す,合意済み
-システム,ドライバーキャンセル後に再検索する,,R,R,RU,C,,,,,,,異常系シーン2／再マッチング上限。再マッチング回数と探索累計時間を更新,合意済み
-システム,ドライバーが見つからず終了・報告する,,,,RU,,,,,,,,異常系シーン1／探索上限。ライダーへの報告は通知であり、ライダー記録は更新しない,合意済み
-システム,運賃決済を実行する,U,,,R,,RU,,,R,,,機能要件：ライダー6／シーン4。決済記録は完了時に作成済みで、ここでは実行して結果を更新,合意済み
-システム,決済をリトライする,U,,,R,,RU,,,R,,,異常系シーン4。同じ決済記録を再実行し、成功時に未払いを解消,合意済み
-システム,キャンセル料を請求する,U,,,R,,RU,,,R,,,異常系シーン2。決済記録はキャンセル・ノーショー時に作成済みで、ここでは実行して結果を更新,合意済み
-システム,ドライバー審査結果を反映する,,RU,,,,,,R,,,,周辺要件：審査（モックAPI）。承認・却下を反映,合意済み
-システム,車両審査結果を反映する,,R,RU,,,,,,,,,周辺要件：審査（モックAPI）。承認・却下を反映,合意済み
-システム,ドライバー報酬を支払う,,R,,,,R,,R,,,C,周辺要件：振込はモック対応。対象期間の報酬を集計して支払い記録を作成,合意済み
-サポート,通報ケースを確認・対応する,U,U,,,,C,,U,,RU,,周辺要件：判定はモック対応。警告・停止・返金は結果に応じた条件付き更新・作成,合意済み
+Actor,Operation,Rider,Driver,Vehicle,Trip,Dispatch Offer,Payment,Rating,Account,Payment Method,Report Case,Payout,Notes,Status
+User,Register an account,C,,,,,,,C,,,,Surrounding requirement: account. Driver and vehicle are registered later,Agreed
+User,Log in,,,,,,,,R,,,,Surrounding requirement: account. Sessions are not treated as an entity,Agreed
+User,Verify email address,,,,,,,,RU,,,,Surrounding requirement: account. Verify the token and mark the account as verified,Agreed
+User,Reset password,,,,,,,,RU,,,,Surrounding requirement: account. Verify the reset token and update the password,Agreed
+User,Edit profile,,,,,,,,RU,,,,Surrounding requirement: account. Update the basic profile,Agreed
+User,Delete account,U,U,U,U,,,,U,D,,,Surrounding requirement: account. Soft-delete and erase personal data; retain trip and payment records in anonymized form,Agreed
+User,Report an issue,,,,R,,,,R,,C,,Surrounding requirement: create a report case,Agreed
+Rider,View fare estimate,,,,,,,,,,,,Functional requirement: Rider 1. The estimate is a calculated result and is not stored; all cells are blank. The fare is recalculated and fixed on the server at request time,Agreed
+Rider,Request a ride,R,,,C,,,,,,,,"Functional requirement: Rider 2. Check unpaid balance and active trip, then create the trip in REQUESTED state. The fare is recalculated and fixed on the server",Agreed
+Rider,View driver information and trip status,,R,R,R,,,,,,,,"Functional requirement: Rider 3 and 5. The displayed rating is the driver aggregate, so the Rating entity is not read",Agreed
+Rider,View driver location and ETA,,R,,R,,,,,,,,Functional requirement: Rider 4. Location is a driver attribute; ETA is calculated and not stored,Agreed
+Rider,Cancel a trip (rider),R,RU,,RU,U,C,,,,,,"Abnormal cases, Scenes 1-2. An in-flight offer is withdrawn. Payment C applies only when a cancellation fee is charged. Driver RU applies after matching",Agreed
+Rider,Rate the driver,,U,,R,,,C,,,,,Functional requirement: Rider 7. Ratings cannot be edited; the other party rating is shown after both sides rate or the deadline passes,Agreed
+Rider,Register a payment method,R,,,,,,,R,C,,,Surrounding requirement: payment method. Card details stay with the payment provider; only a token is stored,Agreed
+Rider,Delete a payment method,R,,,,,,,,D,,,Surrounding requirement: payment method. Cannot delete while a trip is in progress,Agreed
+Rider,View trip history and receipts,R,R,R,R,,R,,R,,,,Surrounding requirement: history and receipts. The other party amount is not shown,Agreed
+Driver,Go online / offline,,RU,R,,,,,R,,,,"Functional requirement: Driver 1. Verify approved driver status and selected vehicle, then update availability",Agreed
+Driver,Send location updates,,U,,,,,,,,,,Functional requirement: Driver 2. Update current location and last-updated timestamp,Agreed
+Driver,Accept a dispatch offer,,RU,,RU,RU,,,,,,,"Functional requirement: Driver 3. Atomically update the offer, trip, and driver state",Agreed
+Driver,Decline a dispatch offer,,R,,,U,,,,,,,Functional requirement: Driver 3 / Scene 1. The trip remains in searching state,Agreed
+Driver,Mark arrival at pickup,,R,,RU,,,,,,,,Functional requirement: Driver 5. Record the arrival timestamp,Agreed
+Driver,Start the trip,,,,RU,,,,,,,,Functional requirement: Driver 5. Record the start timestamp,Agreed
+Driver,Complete the trip,,U,,RU,,C,,,,,,Functional requirement: Driver 5. Create the fare payment on completion and return the driver to available,Agreed
+Driver,Cancel a trip (driver),R,U,,RU,,,,,,,,"Abnormal cases, Scene 2. The trip returns to searching state and no rider fee is charged",Agreed
+Driver,End trip as rider no-show,U,U,,RU,,C,,,,,,"Abnormal cases, Scene 2. Create the no-show fee payment and record a rider penalty",Agreed
+Driver,View earnings and totals,,R,,R,,R,,,,,,Functional requirement: Driver 6. Payment methods belong to the rider side and are out of scope here,Agreed
+Driver,Apply for driver registration,,C,,,,,,R,,,,Surrounding requirement: screening via mock API. Create driver information in pending state,Agreed
+Driver,Register a vehicle,,R,C,,,,,R,,,,Surrounding requirement: multiple vehicles allowed. Created in pending-review state,Agreed
+Driver,Select the vehicle to use,,RU,R,,,,,,,,,Surrounding requirement: select before going online. Only approved vehicles can be selected,Agreed
+Driver,View trip history and statements,,R,,R,,R,,R,,,R,Surrounding requirement: history and receipts. The other party amount is not shown,Agreed
+Driver,Rate the rider,U,,,R,,,C,,,,,"Surrounding requirement: bidirectional, non-editable ratings. Update the rider aggregate rating",Agreed
+Driver,Register payout bank account,,U,,,,,,R,,,,Surrounding requirement: driver payout. Payout details are held as driver information,Agreed
+System,Find nearby drivers and send an offer,,R,R,R,C,,,,,,,Functional requirement: System 1. Select candidates by location freshness and vehicle class,Agreed
+System,Handle offer timeout,,,,R,RU,,,,,,,"Abnormal cases, Scene 1 (7 seconds). Offering the next candidate repeats the search operation",Agreed
+System,Re-search after driver cancellation,,R,R,RU,C,,,,,,,"Abnormal cases, Scene 2 / rematch limits. Update rematch count and cumulative searching time",Agreed
+System,End and report when no driver is found,,,,RU,,,,,,,,"Abnormal cases, Scene 1 / search limits. Reporting to the rider is a notification and does not update the rider record",Agreed
+System,Execute fare payment,U,,,R,,RU,,,R,,,Functional requirement: Rider 6 / Scene 4. The payment record is created at completion; here it is executed and its result updated,Agreed
+System,Retry payment,U,,,R,,RU,,,R,,,"Abnormal cases, Scene 4. Re-execute the same payment record and clear the unpaid balance on success",Agreed
+System,Charge cancellation fee,U,,,R,,RU,,,R,,,"Abnormal cases, Scene 2. The payment record is created at cancellation or no-show; here it is executed and its result updated",Agreed
+System,Apply driver screening result,,RU,,,,,,R,,,,Surrounding requirement: screening via mock API. Apply approval or rejection,Agreed
+System,Apply vehicle screening result,,R,RU,,,,,,,,,Surrounding requirement: screening via mock API. Apply approval or rejection,Agreed
+System,Pay driver earnings,,R,,,,R,,R,,,C,Surrounding requirement: payout transfer is mocked. Aggregate the period earnings and create a payout record,Agreed
+Support,Review and handle a report case,U,U,,,,C,,U,,RU,,"Surrounding requirement: decisions are mocked. Warning, suspension, and refund are conditional updates/creation based on the outcome",Agreed

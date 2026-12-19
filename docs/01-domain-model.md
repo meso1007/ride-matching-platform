@@ -1,194 +1,193 @@
-# ドメインモデル（01-domain-model）
+# Domain Model (01-domain-model)
 
-ステータス: 合意済み（2026-12-19、周辺要件の見直しとCRUD表を反映）。要件定義は `00-requirements.md` を参照。CRUD表の作業原本はGoogle Sheets「配車マッチング・プラットフォーム設計」。
+Status: Agreed (2026-12-19; incorporates the review of surrounding requirements and the CRUD matrix). See `00-requirements.md` for the requirements. The working source for the CRUD matrix is the Google Sheets spreadsheet "Ride-Matching Platform Design".
 
-判定基準：自分のライフサイクルを持ち、履歴として残す必要があるものを独立したエンティティとし、ただの値は属性とする。
+Criterion: anything that has its own lifecycle and needs to be retained as history is modeled as an independent entity; anything that is merely a value is modeled as an attribute.
 
-## エンティティ
+## Entities
 
-### アカウント（Account）
-- ログイン identity、メール確認状態、アカウント状態（有効／停止／退会）
-- ライダー情報は基本として持ち、ドライバー登録は同じアカウントに追加する
+### Account
+- Login identity, email verification status, and account status (active / suspended / withdrawn)
+- Holds rider information by default; driver registration is added to the same account
 
-### ライダー（Rider）
-- アカウントに紐づくライダー情報、集計評価
-- 未払い残高（未払いがある間は新規配車を利用できない）
+### Rider
+- Rider information linked to an account, and an aggregate rating
+- Unpaid balance (a rider with an unpaid balance cannot request new rides)
 
-### ドライバー（Driver）
-- アカウントに紐づくドライバー情報、評価（集計値）、振込先口座
-- 審査状態（申請中／承認／却下）と稼働状態（下記の状態遷移を持つ）
-- 使用中車両への参照
-- 現在位置は属性として扱う（履歴はイベントとして別途流す）
+### Driver
+- Driver information linked to an account, rating (aggregate value), and payout bank account
+- Screening status (pending / approved / rejected) and availability status (see the state transitions below)
+- Reference to the vehicle currently in use
+- Current location is treated as an attribute (its history is streamed separately as events)
 
-### 車両（Vehicle）
-- 車種、ナンバー、車両クラス、審査状態（申請中／承認／却下）
-- ドライバーは複数台登録でき、オンライン前に使用車両を1台選択する
+### Vehicle
+- Make/model, license plate number, vehicle class, and screening status (pending / approved / rejected)
+- A driver can register multiple vehicles and selects one vehicle to use before going online
 
-### トリップ（Trip）
-- 1回の配車。ライダー、確定したドライバーと車両、ピックアップ地点、目的地
-- 事前確定料金（リクエスト時に確定し、トリップに焼き付ける）
-- 状態（下記の状態遷移を持つ）と、各状態への遷移時刻
-- キャンセル理由（ライダー都合／ドライバー都合／ノーショー／ドライバーが見つからなかった）
-- 再マッチング回数、探索状態の累計時間
+### Trip
+- A single ride: the rider, the confirmed driver and vehicle, the pickup location, and the destination
+- Upfront fixed fare (determined at request time and recorded on the trip)
+- Status (see the state transitions below) and the timestamp of each transition
+- Cancellation reason (rider-initiated / driver-initiated / no-show / no driver found)
+- Number of rematches and cumulative time spent in the searching state
 
-### 打診（DispatchOffer）
-- システムからドライバーへの割り当て打診。トリップとドライバーに紐づく
-- 状態：打診中／受諾／拒否／タイムアウト（7秒）／取消
-- ドライバーが替わった履歴はここに残る
+### Dispatch Offer
+- An assignment offer from the system to a driver, linked to a trip and a driver
+- Status: offered / accepted / declined / timed out (7 seconds) / withdrawn
+- The history of driver changes is retained here
 
-### 決済（Payment）
-- 運賃、キャンセル料。トリップに紐づく
-- 状態：処理中／成功／失敗
-- 冪等性の記録を兼ねる。乗車分のユニークIDに一意制約を付け、実行前に「処理中」の記録を入れることで二重課金を防ぐ（詳細は `00-requirements.md` シーン4）
+### Payment
+- Fare or cancellation fee, linked to a trip
+- Status: processing / succeeded / failed
+- Doubles as the idempotency record: a unique constraint is placed on the unique ID for the ride, and a "processing" record is inserted before execution to prevent double charging (see Scene 4 in `00-requirements.md` for details)
 
-### 評価（Rating）
-- 双方向の星評価。トリップごとに各方向1件まで、編集不可
-- 両者が評価するか期限が過ぎるまで相手の評価は公開しない。集計値はライダー／ドライバーに保持する
+### Rating
+- Bidirectional star rating: at most one per direction per trip, and not editable
+- Neither party's rating is revealed until both have rated or the deadline has passed; aggregate values are stored on the rider and driver
 
-### 支払い手段（PaymentMethod）
-- アカウントに紐づく。カード情報自体は決済事業者側で保持し、こちらはトークンと表示用情報だけを持つ
+### Payment Method
+- Linked to an account. The card details themselves are held by the payment provider; we store only a token and display information
 
-### 通報ケース（ReportCase）
-- トリップと通報者アカウントに紐づく。状態：未対応／確認中／解決済み
-- 結果として警告・アカウント停止・返金を記録する。判定はモック対応
+### Report Case
+- Linked to a trip and the reporting account. Status: open / under review / resolved
+- Records the outcome, such as a warning, account suspension, or refund. The decision itself is mocked
 
-### 報酬支払い（Payout）
-- ドライバーへの期間集計の支払い記録。実際の振込はモック対応
+### Payout
+- Record of a periodic aggregated payment to a driver. The actual bank transfer is mocked
 
-### 属性・派生値として扱うもの
-- 位置情報：ドライバーの現在の値
-- 料金見積もり：トリップに確定額として焼き付ける値
-- ドライバーの報酬合計：決済から集計する派生値
+### Treated as attributes or derived values
+- Location: the driver's current value
+- Fare estimate: a value recorded on the trip as the fixed amount
+- Driver's total earnings: a derived value aggregated from payments
 
-## 状態遷移
+## State Transitions
 
-### トリップ
-
-```
-REQUESTED（探索中）
-  → MATCHED（ドライバー確定・迎車中）
-  → DRIVER_ARRIVED（到着・ライダー待ち）
-  → IN_PROGRESS（乗車中）
-  → COMPLETED（完了）
-```
-
-- どの状態からも CANCELLED へ遷移し得る。理由を別に保持する
-- COMPLETED はトリップとしての完了であり、決済の成否は決済側の状態で別に持つ（決済失敗でもトリップは完了扱い）
-- 例外として MATCHED → REQUESTED の「戻る遷移」を1つだけ許可する。ドライバー都合のキャンセル時に、同じトリップのまま再探索する。事前確定料金は引き継ぎ、キャンセル料の猶予3分は新しいマッチング確定時刻から数え直す
-- 再探索の上限（2026-12-19 合意）：
-  - 再マッチングは最大3回まで
-  - 探索状態（REQUESTED）の累計時間が5分を超えたら終了する。迎車中の時間は探索時間に含めない
-  - どちらかに当たったら CANCELLED（理由：ドライバーが見つからなかった）とし、ライダーに報告する。キャンセル料は発生しない
-- 不正な遷移（例：CANCELLED 後の到着、COMPLETED 後のキャンセル）は受け付けない。操作の競合はサーバー到着順で裁く
-
-### ドライバー
+### Trip
 
 ```
-OFFLINE（オフライン）
-  → AVAILABLE（フリー）
-  → ASSIGNED（配車中：打診受諾からトリップ完了／キャンセルまで）
+REQUESTED (searching for a driver)
+  → MATCHED (driver confirmed, en route to pickup)
+  → DRIVER_ARRIVED (arrived, waiting for the rider)
+  → IN_PROGRESS (trip in progress)
+  → COMPLETED (completed)
+```
+
+- A trip can transition to CANCELLED from any state; the reason is stored separately
+- COMPLETED means the trip itself is complete; whether payment succeeded is tracked separately in the payment status (a trip counts as completed even if payment fails)
+- As an exception, exactly one "backward" transition is allowed: MATCHED → REQUESTED. When a driver cancels, the same trip returns to searching. The upfront fixed fare carries over, and the 3-minute cancellation-fee grace period restarts from the new match confirmation time
+- Limits on re-searching (agreed 2026-12-19):
+  - At most 3 rematches
+  - Searching ends if the cumulative time in the searching state (REQUESTED) exceeds 5 minutes; time spent en route to pickup does not count toward searching time
+  - If either limit is hit, the trip becomes CANCELLED (reason: no driver found) and the rider is notified; no cancellation fee is charged
+- Invalid transitions (e.g., arrival after CANCELLED, cancellation after COMPLETED) are rejected. Conflicting operations are resolved by server arrival order
+
+### Driver
+
+```
+OFFLINE
+  → AVAILABLE (free)
+  → ASSIGNED (on a trip: from accepting an offer until the trip completes or is cancelled)
   → AVAILABLE …
 ```
 
-- 位置情報の更新が一定時間途絶えたドライバーは、実質オフラインとしてマッチング候補から除外する
+- A driver whose location updates stop for a certain period is treated as effectively offline and excluded from matching candidates
 
-### 打診
-
-```
-OFFERED（打診中）
-  → ACCEPTED（受諾）／ DECLINED（拒否）／ TIMED_OUT（7秒無応答）／ WITHDRAWN（取消：探索中のライダーキャンセル等）
-```
-
-- 拒否・タイムアウト時はライダーに見せず、次の候補へ打診する
-
-### 決済
+### Dispatch Offer
 
 ```
-PROCESSING（処理中）
-  → SUCCEEDED（成功）／ FAILED（失敗）
+OFFERED
+  → ACCEPTED / DECLINED / TIMED_OUT (no response within 7 seconds) / WITHDRAWN (e.g., rider cancels while searching)
 ```
 
-- 失敗時はリトライし、それでも失敗したら後日引き落としとする
-- 成功済みの決済への再送には、エラーを返さず同じ成功結果を返す
+- On decline or timeout, the system offers the trip to the next candidate without showing anything to the rider
 
-## 不変条件
+### Payment
 
-- 1人のドライバーが同時に担当できるトリップは1件まで（二重配車禁止）
-- 1人のライダーが同時に持てる進行中トリップは1件まで
-- 1つのトリップに対する運賃決済は1回だけ成立する（exactly-once）
-- 状態遷移とその時刻はすべて記録する（キャンセル料・ノーショー判定の証拠になる）
-- ドライバーとしてオンライン中のアカウントは、ライダーとして配車をリクエストできない
-- 承認済みドライバーが承認済みの使用車両を選択している場合のみオンラインになれる
-- 決済記録は完了・キャンセル・ノーショーの時点で作成し、システムは既存記録を実行・更新する（作成と実行の境界を分ける）
+```
+PROCESSING
+  → SUCCEEDED / FAILED
+```
 
+- On failure, the payment is retried; if it still fails, it is charged at a later date
+- A resubmission of an already-succeeded payment returns the same success result instead of an error
 
-## ER図（概念）
+## Invariants
+
+- A driver can be assigned to at most one trip at a time (no double dispatch)
+- A rider can have at most one active trip at a time
+- Fare payment for a single trip succeeds exactly once (exactly-once)
+- Every state transition and its timestamp is recorded (serving as evidence for cancellation-fee and no-show decisions)
+- An account that is online as a driver cannot request a ride as a rider
+- Only an approved driver who has selected an approved vehicle can go online
+- Payment records are created at completion, cancellation, or no-show; the system then executes and updates the existing record (separating creation from execution)
+
+## ER Diagram (Conceptual)
 
 ```mermaid
 erDiagram
-    ACCOUNT ||--|| RIDER : "基本情報を持つ"
-    ACCOUNT ||--o| DRIVER : "ドライバー登録を追加"
-    ACCOUNT ||--o{ PAYMENT_METHOD : "登録する"
-    DRIVER ||--o{ VEHICLE : "複数台登録する"
-    RIDER ||--o{ TRIP : "リクエストする"
-    DRIVER ||--o{ TRIP : "担当する"
-    VEHICLE ||--o{ TRIP : "使用される"
-    TRIP ||--o{ DISPATCH_OFFER : "打診を生む"
-    DRIVER ||--o{ DISPATCH_OFFER : "打診を受ける"
-    TRIP ||--o{ PAYMENT : "決済を持つ"
-    PAYMENT_METHOD ||--o{ PAYMENT : "支払いに使われる"
-    TRIP ||--o{ RATING : "双方向に評価される"
-    ACCOUNT ||--o{ REPORT_CASE : "通報する"
-    TRIP ||--o{ REPORT_CASE : "対象になる"
-    DRIVER ||--o{ PAYOUT : "報酬を受け取る"
+    ACCOUNT ||--|| RIDER : "has by default"
+    ACCOUNT ||--o| DRIVER : "adds driver registration"
+    ACCOUNT ||--o{ PAYMENT_METHOD : "registers"
+    DRIVER ||--o{ VEHICLE : "registers multiple"
+    RIDER ||--o{ TRIP : "requests"
+    DRIVER ||--o{ TRIP : "is assigned to"
+    VEHICLE ||--o{ TRIP : "is used for"
+    TRIP ||--o{ DISPATCH_OFFER : "generates"
+    DRIVER ||--o{ DISPATCH_OFFER : "receives"
+    TRIP ||--o{ PAYMENT : "has"
+    PAYMENT_METHOD ||--o{ PAYMENT : "is used for"
+    TRIP ||--o{ RATING : "is rated in both directions"
+    ACCOUNT ||--o{ REPORT_CASE : "reports"
+    TRIP ||--o{ REPORT_CASE : "is the subject of"
+    DRIVER ||--o{ PAYOUT : "receives earnings via"
 ```
 
-## CRUD表（2026-12-19 合意）
+## CRUD Matrix (agreed 2026-12-19)
 
-操作43件 × エンティティ11件。空欄はその操作で対象エンティティに何も起きないことを表す。条件付きの操作はGoogle Sheetsの備考に条件を記録している。
+43 operations × 11 entities. A blank cell means the operation does nothing to that entity. Conditions for conditional operations are recorded in the notes column of the Google Sheets spreadsheet.
 
-| 主体 | 操作 | ライダー | ドライバー | 車両 | トリップ | 打診 | 決済 | 評価 | アカウント | 支払い手段 | 通報ケース | 報酬支払い |
+| Actor | Operation | Rider | Driver | Vehicle | Trip | Dispatch Offer | Payment | Rating | Account | Payment Method | Report Case | Payout |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 利用者 | アカウントを登録する | C |  |  |  |  |  |  | C |  |  |  |
-| 利用者 | ログインする |  |  |  |  |  |  |  | R |  |  |  |
-| 利用者 | メールアドレスを確認する |  |  |  |  |  |  |  | RU |  |  |  |
-| 利用者 | パスワードを再設定する |  |  |  |  |  |  |  | RU |  |  |  |
-| 利用者 | プロフィールを編集する |  |  |  |  |  |  |  | RU |  |  |  |
-| 利用者 | 退会する | U | U | U | U |  |  |  | U | D |  |  |
-| 利用者 | 通報する |  |  |  | R |  |  |  | R |  | C |  |
-| ライダー | 料金見積もりを見る |  |  |  |  |  |  |  |  |  |  |  |
-| ライダー | 配車をリクエストする | R |  |  | C |  |  |  |  |  |  |  |
-| ライダー | ドライバー情報・ステータスを確認する |  | R | R | R |  |  |  |  |  |  |  |
-| ライダー | ドライバーの現在地・到着予測を見る |  | R |  | R |  |  |  |  |  |  |  |
-| ライダー | キャンセルする | R | RU |  | RU | U | C |  |  |  |  |  |
-| ライダー | ドライバーを評価する |  | U |  | R |  |  | C |  |  |  |  |
-| ライダー | 支払い手段を登録する | R |  |  |  |  |  |  | R | C |  |  |
-| ライダー | 支払い手段を削除する | R |  |  |  |  |  |  |  | D |  |  |
-| ライダー | トリップ履歴・領収書を確認する | R | R | R | R |  | R |  | R |  |  |  |
-| ドライバー | オンライン／オフラインを切り替える |  | RU | R |  |  |  |  | R |  |  |  |
-| ドライバー | 位置情報を送信する |  | U |  |  |  |  |  |  |  |  |  |
-| ドライバー | 打診を受諾する |  | RU |  | RU | RU |  |  |  |  |  |  |
-| ドライバー | 打診を拒否する |  | R |  |  | U |  |  |  |  |  |  |
-| ドライバー | 到着を記録する |  | R |  | RU |  |  |  |  |  |  |  |
-| ドライバー | 乗車開始を記録する |  |  |  | RU |  |  |  |  |  |  |  |
-| ドライバー | 完了を記録する |  | U |  | RU |  | C |  |  |  |  |  |
-| ドライバー | キャンセルする | R | U |  | RU |  |  |  |  |  |  |  |
-| ドライバー | ノーショーとして終了する | U | U |  | RU |  | C |  |  |  |  |  |
-| ドライバー | 報酬・売上合計を確認する |  | R |  | R |  | R |  |  |  |  |  |
-| ドライバー | ドライバー登録を申請する |  | C |  |  |  |  |  | R |  |  |  |
-| ドライバー | 車両を登録する |  | R | C |  |  |  |  | R |  |  |  |
-| ドライバー | 使用する車両を選択する |  | RU | R |  |  |  |  |  |  |  |  |
-| ドライバー | トリップ履歴・明細を確認する |  | R |  | R |  | R |  | R |  |  | R |
-| ドライバー | ライダーを評価する | U |  |  | R |  |  | C |  |  |  |  |
-| ドライバー | 振込先口座を登録する |  | U |  |  |  |  |  | R |  |  |  |
-| システム | 近くのドライバーを探して打診する |  | R | R | R | C |  |  |  |  |  |  |
-| システム | 打診タイムアウトを処理する |  |  |  | R | RU |  |  |  |  |  |  |
-| システム | ドライバーキャンセル後に再検索する |  | R | R | RU | C |  |  |  |  |  |  |
-| システム | ドライバーが見つからず終了・報告する |  |  |  | RU |  |  |  |  |  |  |  |
-| システム | 運賃決済を実行する | U |  |  | R |  | RU |  |  | R |  |  |
-| システム | 決済をリトライする | U |  |  | R |  | RU |  |  | R |  |  |
-| システム | キャンセル料を請求する | U |  |  | R |  | RU |  |  | R |  |  |
-| システム | ドライバー審査結果を反映する |  | RU |  |  |  |  |  | R |  |  |  |
-| システム | 車両審査結果を反映する |  | R | RU |  |  |  |  |  |  |  |  |
-| システム | ドライバー報酬を支払う |  | R |  |  |  | R |  | R |  |  | C |
-| サポート | 通報ケースを確認・対応する | U | U |  |  |  | C |  | U |  | RU |  |
+| User | Register an account | C |  |  |  |  |  |  | C |  |  |  |
+| User | Log in |  |  |  |  |  |  |  | R |  |  |  |
+| User | Verify email address |  |  |  |  |  |  |  | RU |  |  |  |
+| User | Reset password |  |  |  |  |  |  |  | RU |  |  |  |
+| User | Edit profile |  |  |  |  |  |  |  | RU |  |  |  |
+| User | Delete account | U | U | U | U |  |  |  | U | D |  |  |
+| User | Report an issue |  |  |  | R |  |  |  | R |  | C |  |
+| Rider | View fare estimate |  |  |  |  |  |  |  |  |  |  |  |
+| Rider | Request a ride | R |  |  | C |  |  |  |  |  |  |  |
+| Rider | View driver information and trip status |  | R | R | R |  |  |  |  |  |  |  |
+| Rider | View driver location and ETA |  | R |  | R |  |  |  |  |  |  |  |
+| Rider | Cancel a trip (rider) | R | RU |  | RU | U | C |  |  |  |  |  |
+| Rider | Rate the driver |  | U |  | R |  |  | C |  |  |  |  |
+| Rider | Register a payment method | R |  |  |  |  |  |  | R | C |  |  |
+| Rider | Delete a payment method | R |  |  |  |  |  |  |  | D |  |  |
+| Rider | View trip history and receipts | R | R | R | R |  | R |  | R |  |  |  |
+| Driver | Go online / offline |  | RU | R |  |  |  |  | R |  |  |  |
+| Driver | Send location updates |  | U |  |  |  |  |  |  |  |  |  |
+| Driver | Accept a dispatch offer |  | RU |  | RU | RU |  |  |  |  |  |  |
+| Driver | Decline a dispatch offer |  | R |  |  | U |  |  |  |  |  |  |
+| Driver | Mark arrival at pickup |  | R |  | RU |  |  |  |  |  |  |  |
+| Driver | Start the trip |  |  |  | RU |  |  |  |  |  |  |  |
+| Driver | Complete the trip |  | U |  | RU |  | C |  |  |  |  |  |
+| Driver | Cancel a trip (driver) | R | U |  | RU |  |  |  |  |  |  |  |
+| Driver | End trip as rider no-show | U | U |  | RU |  | C |  |  |  |  |  |
+| Driver | View earnings and totals |  | R |  | R |  | R |  |  |  |  |  |
+| Driver | Apply for driver registration |  | C |  |  |  |  |  | R |  |  |  |
+| Driver | Register a vehicle |  | R | C |  |  |  |  | R |  |  |  |
+| Driver | Select the vehicle to use |  | RU | R |  |  |  |  |  |  |  |  |
+| Driver | View trip history and statements |  | R |  | R |  | R |  | R |  |  | R |
+| Driver | Rate the rider | U |  |  | R |  |  | C |  |  |  |  |
+| Driver | Register payout bank account |  | U |  |  |  |  |  | R |  |  |  |
+| System | Find nearby drivers and send an offer |  | R | R | R | C |  |  |  |  |  |  |
+| System | Handle offer timeout |  |  |  | R | RU |  |  |  |  |  |  |
+| System | Re-search after driver cancellation |  | R | R | RU | C |  |  |  |  |  |  |
+| System | End and report when no driver is found |  |  |  | RU |  |  |  |  |  |  |  |
+| System | Execute fare payment | U |  |  | R |  | RU |  |  | R |  |  |
+| System | Retry payment | U |  |  | R |  | RU |  |  | R |  |  |
+| System | Charge cancellation fee | U |  |  | R |  | RU |  |  | R |  |  |
+| System | Apply driver screening result |  | RU |  |  |  |  |  | R |  |  |  |
+| System | Apply vehicle screening result |  | R | RU |  |  |  |  |  |  |  |  |
+| System | Pay driver earnings |  | R |  |  |  | R |  | R |  |  | C |
+| Support | Review and handle a report case | U | U |  |  |  | C |  | U |  | RU |  |
